@@ -39,6 +39,8 @@ All 11 combine ops operate per-channel on unsigned 8-bit values (mod 256).
 
 `echo`, `veil`, and `whisper` also apply `KEY_MOD` — the key pixel's channel value is mutated during encode to reflect the pair relationship. This makes them sensitive to key pixel ordering.
 
+`reconstructCover` gets the cover back from the encoded image. Key-preserving ops leave it in the key pixels, exactly, at half resolution. `difference` leaves each pair's circular midpoint, which is the pair's average or 128 away from it (when the key was darker than the data pixel); `unwrapDifference` decides that bit from smoothness, as 2D phase unwrapping does. Pairs then come back as their averages: close to the cover for local keymaps (`adjacent`), and a mirrored blend for `poles` and the mirrors, because a pixel and its distant twin are all the encode keeps. `echo` restores its key pixels exactly and interpolates the rest; `noise` is interpolated.
+
 ---
 
 ## Keymaps
