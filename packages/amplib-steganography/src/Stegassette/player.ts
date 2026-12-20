@@ -39,12 +39,37 @@ interface RevealTrack {
 }
 
 /**
- * Read pixels without color-space conversion where supported, so the decoded
- * bytes match what the encoder wrote.
+ * Read an image's bytes exactly as the encoder wrote them: any embedded color
+ * profile is ignored (`colorSpaceConversion: "none"`), so an untagged sRGB
+ * PNG from Node or the app and a P3-tagged one from a browser both come back
+ * untouched. Use it before `decode` on anything a person dropped or loaded.
+ * Only semi-transparent pixels can drift by 1 (the canvas premultiplies
+ * alpha), which the header and keymaps already allow for.
  */
-async function rawImg(
-  source: HTMLImageElement | HTMLCanvasElement
+export async function readImg(
+  source: HTMLImageElement | HTMLCanvasElement | Blob | ImageBitmap
 ): Promise<Img> {
+  if (source instanceof Blob || (typeof ImageBitmap !== "undefined" && source instanceof ImageBitmap)) {
+    const bmp =
+      source instanceof Blob
+        ? await createImageBitmap(source, { colorSpaceConversion: "none" })
+        : source;
+    const w = bmp.width,
+      h = bmp.height;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const context = canvas.getContext("2d", { willReadFrequently: true })!;
+    context.drawImage(bmp, 0, 0);
+    // a closed bitmap reports 0 × 0, so the size is read first
+    if (source instanceof Blob) bmp.close();
+    return new Img(w, h, context.getImageData(0, 0, w, h).data);
+  }
+  // a 2D canvas already holds the bytes, in its own color space
+  if (typeof HTMLCanvasElement !== "undefined" && source instanceof HTMLCanvasElement) {
+    const own = source.getContext("2d");
+    if (own) return new Img(source.width, source.height, own.getImageData(0, 0, source.width, source.height).data);
+  }
   // Lazy / display:none images may never load (and decode() can reject on
   // them) — load a fresh eager Image from the same URL instead.
   //
@@ -257,7 +282,7 @@ export class RevealPlayer {
 export async function createRevealPlayer(
   params: CreateRevealPlayerParams
 ): Promise<RevealPlayer> {
-  const img = await rawImg(params.source);
+  const img = await readImg(params.source);
   const decoded = decodeContainer(img);
   return new RevealPlayer(img, decoded, params);
 }
@@ -280,7 +305,7 @@ export async function createSeekableReveal({
   entries: DecodedEntry[];
   opts: StgcOpts;
 }> {
-  const img = await rawImg(source);
+  const img = await readImg(source);
   const decoded = decodeContainer(img);
   return {
     reveal: new SeekableReveal(img, decoded.opts, entry, { className }),

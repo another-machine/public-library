@@ -230,6 +230,12 @@ const canvas = Stegassette.encode({
 // Decode (browser) — self-keying, no separate key image needed
 const { entries, opts } = Stegassette.decode({ source: canvas });
 
+// A file someone dropped or loaded: read its exact bytes first. readImg
+// ignores any color profile, so files from Node, the app, and browsers all
+// read the same; drawing an <img> into a canvas would convert a tagged one.
+const img = await Stegassette.readImg(fileOrImageElement);
+const decoded = Stegassette.decode({ source: img });
+
 // Parse audio back out
 const { channels, sampleRate } = Stegassette.parseAudioEntry(entries[0]);
 

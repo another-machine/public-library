@@ -59,6 +59,10 @@ const canvas = Stegassette.encode({
 // Decode — self-keying, no separate key image needed
 const { entries, opts } = Stegassette.decode({ source: canvas });
 const { channels, sampleRate } = Stegassette.parseAudioEntry(entries[0]);
+
+// A dropped file or an <img>: read its exact bytes first, whatever color
+// profile it carries
+const dropped = Stegassette.decode({ source: await Stegassette.readImg(file) });
 ```
 
 An entry is a mimetype, an optional name, and bytes — a string is encoded as

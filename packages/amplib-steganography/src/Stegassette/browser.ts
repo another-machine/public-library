@@ -51,7 +51,7 @@ function ringPixelCount(W: number, H: number, B: number): number {
 export * from "./index";
 
 // Browser-only reveal player (audio playback with waveform removal).
-export { createRevealPlayer, createSeekableReveal, RevealPlayer } from "./player";
+export { createRevealPlayer, createSeekableReveal, readImg, RevealPlayer } from "./player";
 export type { CreateRevealPlayerParams } from "./player";
 
 // The shared reveal mechanism, and the caller-driven level built on it.
@@ -65,7 +65,12 @@ export type { RevealSpan, RevealSurfaceOptions } from "./revealSurface";
 
 // ---- helpers --------------------------------------------------
 
-/** Read an HTMLImageElement or HTMLCanvasElement into an Img buffer. */
+/**
+ * Read an HTMLImageElement or HTMLCanvasElement into an Img buffer, through
+ * an sRGB canvas. Exact for untagged (sRGB) PNGs and for canvases; a PNG
+ * tagged with another profile is converted. `readImg` is exact for both,
+ * and is async only because `createImageBitmap` is.
+ */
 export function imgFromSource(
   source: HTMLImageElement | HTMLCanvasElement
 ): Img {

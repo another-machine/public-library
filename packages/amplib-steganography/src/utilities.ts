@@ -5,9 +5,16 @@
  */
 export type AudioChannels = 1 | 2;
 
+/**
+ * Every canvas here is sRGB, the space Node and the app write in. A
+ * display-p3 canvas made the browser convert every untagged (sRGB) PNG drawn
+ * into it, so a stegassette from anywhere but a browser decoded to noise;
+ * its own P3-tagged output round-tripped, which hid it. To read a file's
+ * bytes whatever profile it carries, use `readImg`.
+ */
 export function getContext(canvas: HTMLCanvasElement) {
   return canvas.getContext("2d", {
-    colorSpace: "display-p3",
+    colorSpace: "srgb",
     willReadFrequently: true,
   })!;
 }
