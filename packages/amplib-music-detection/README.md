@@ -45,6 +45,11 @@ a confidence, and `chromagram` and `onsetEnvelope` are exposed for anything
 building on top. `DetectBPM.analyzeBPM` now defers to `detectTempo`, so a
 buffer gets one answer regardless of which one you reach for.
 
+A whole song is one tempo only if it was played to a click. Many drift, and
+`detectTempo` on the whole file names their average. To read the tempo at one
+place, pass the part around it: `detectTempo(samples.subarray(a, b), rate)`,
+with twenty or thirty seconds between `a` and `b`.
+
 ## Design
 
 **The analyser is configured before anything is derived from it.** Both the

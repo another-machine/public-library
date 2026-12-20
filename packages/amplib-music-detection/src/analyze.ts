@@ -185,11 +185,29 @@ export interface TempoEstimate {
 }
 
 /**
+ * How many multiples of a beat period the tempo score reads. One reads the
+ * autocorrelation at the period alone; four reads it at one, two, three and
+ * four periods, so a tempo has to keep lining up for a bar to win.
+ */
+const COMB = 4;
+
+/** Candidate tempos are this far apart, in BPM. */
+const TEMPO_STEP = 0.05;
+
+/**
  * Estimate tempo by autocorrelating the onset envelope.
  *
  * Autocorrelation asks "how well does the onset pattern line up with itself
  * this far along", which is a question sustained material can still answer —
  * unlike "where are the amplitude peaks", which it cannot.
+ *
+ * Each candidate is scored at whole multiples of its period, read between
+ * frames. A single lag has two faults on a whole song. It can only name
+ * tempos a whole frame apart, which at 44.1 kHz is 2.7 BPM near 165, so a
+ * song at 164 came back as 169.44. And a pulse two thirds of the beat (a
+ * triplet feel) can outscore the beat itself, which named a 160 BPM song
+ * 107.67. Four periods along, the frame error is a quarter of what it was,
+ * and only the real beat still lines up.
  */
 export function detectTempo(
   samples: Float32Array,
@@ -205,13 +223,35 @@ export function detectTempo(
   const maxLag = Math.min(n - 1, Math.ceil((60 / minBPM) * env.rate));
   if (maxLag <= minLag) return empty;
 
-  const scored: { bpm: number; score: number }[] = [];
-  for (let lag = minLag; lag <= maxLag; lag++) {
+  // Past half the buffer the overlap is too short to mean much, so a
+  // multiple that lands there is left out rather than read as noise.
+  const reach = Math.max(maxLag + 1, Math.min(COMB * maxLag + 1, n >> 1));
+  const acf = new Float64Array(reach + 2);
+  for (let lag = 1; lag <= reach && lag < n; lag++) {
     let sum = 0;
     for (let i = 0; i + lag < n; i++) sum += env.values[i] * env.values[i + lag];
-    const norm = sum / (n - lag);
-    const bpm = (60 * env.rate) / lag;
-    scored.push({ bpm, score: norm * tempoPrior(bpm) });
+    acf[lag] = sum / (n - lag);
+  }
+  const at = (x: number) => {
+    const a = Math.floor(x);
+    const t = x - a;
+    return acf[a] * (1 - t) + acf[a + 1] * t;
+  };
+
+  const lo = Math.max(minBPM, (60 * env.rate) / maxLag);
+  const hi = Math.min(maxBPM, (60 * env.rate) / minLag);
+  const candidates = Math.floor((hi - lo) / TEMPO_STEP + 1e-9);
+  const scored: { bpm: number; score: number }[] = [];
+  for (let c = 0; c <= candidates; c++) {
+    const bpm = lo + c * TEMPO_STEP;
+    const lag = (60 * env.rate) / bpm;
+    let sum = 0;
+    let terms = 0;
+    for (let k = 1; k <= COMB && k * lag <= reach; k++) {
+      sum += at(k * lag);
+      terms++;
+    }
+    if (terms) scored.push({ bpm, score: (sum / terms) * tempoPrior(bpm) });
   }
   if (!scored.length) return empty;
 
